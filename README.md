@@ -1,12 +1,15 @@
-# 足跡 sokuseki — Location
+# 足跡 sokuseki — Location for the Mudita Kompakt
 
 [![build](https://github.com/baud-9600/sokuseki/actions/workflows/build.yml/badge.svg)](https://github.com/baud-9600/sokuseki/actions/workflows/build.yml)
 
-A small, deliberately boring OwnTracks client for the **Mudita Kompakt** (Android 12,
-E Ink). It posts OwnTracks-compatible location messages to a **Home Assistant OwnTracks
-HTTP webhook** and is built to keep working when the phone is asleep.
+An OwnTracks client for the Kompakt's e-ink screen. It posts
+OwnTracks-compatible location messages to a Home Assistant OwnTracks HTTP
+webhook and is built to keep working while the phone sleeps: a foreground
+service, a wake lock around each fix, and an alarm that fires in Doze. There is
+no Google Play Services, no FusedLocationProvider and no MQTT library.
 
-*Sokuseki* (足跡) means footprints or tracks — the trail the phone leaves behind.
+*Sokuseki* (足跡) means footprints or tracks, the trail the phone leaves
+behind. The application id is `de.asdfghasdfgh.sokuseki`.
 
 | | | |
 |:--:|:--:|:--:|
@@ -15,72 +18,99 @@ HTTP webhook** and is built to keep working when the phone is asleep.
 
 Taken on a real Mudita Kompakt, with sample data.
 
-The regular OwnTracks app is powerful, but on the Kompakt it is easy to lose location
-updates when the screen is off. sokuseki reduces the problem to the parts that matter:
+This repository holds only the Android app. Home Assistant, the OwnTracks
+integration and the webhook are not in the tree, and neither is a server. The
+map is a read-only preview on a monochrome OpenFreeMap style, not a map to
+navigate with. The screenshots come from the `-Pdemo` build, which carries
+invented fixes and is not published.
 
-- a real foreground service with `foregroundServiceType="location"`,
-- a short partial wake lock around every fix and HTTP request,
-- an `AlarmManager` watchdog that also fires in Doze,
-- restart after boot and after the service is killed,
-- a persistent FIFO for fixes that could not be delivered,
-- no Google Play Services, no FusedLocationProvider, no MQTT library.
+## Hardware and toolchain
 
-The UI uses [Mudita MMD](https://github.com/mudita/MMD); locally it is resolved from
-`~/.m2`, in CI from Maven Central.
+| | |
+|---|---|
+| Device | Mudita Kompakt (Android 12, API 31), e-ink |
+| App | `de.asdfghasdfgh.sokuseki`, 0.2.0 (20000), `arm64-v8a` |
+| SDK | `compileSdk 36`, `minSdk 31`, `targetSdk 31`, Java 17 |
+| Build | JDK 17 (release 21), Gradle 8.14.3, AGP 8.13.1 |
+| Kotlin | 2.2.21 |
+| UI | MMD 1.0.2, Compose 1.9.5, MapLibre 11.11.0 |
+| Network | `HttpURLConnection` only; no OkHttp and no Play Services |
 
-## Download
+## What it does
 
-The latest CI-built APK is attached to the GitHub release:
-
-<https://github.com/baud-9600/sokuseki/releases/latest/download/sokuseki.apk>
-
-The CI APK is intentionally built without the private webhook defaults. Enter the
-webhook URL in the app on first start. A local build with `local.properties` can ship
-with the defaults already filled in.
+- A real foreground service with `foregroundServiceType="location"`, so
+  Android keeps the process alive with the screen off.
+- A partial wake lock held for at most three minutes around each fix and HTTP
+  request.
+- An `AlarmManager` watchdog at the configured interval, using exact alarms
+  where the permission is granted, so Doze does not silence it.
+- Restart after boot and after the app is replaced (`MY_PACKAGE_REPLACED`).
+- A persistent FIFO at `files/pending.jsonl`; the newest 20 fixes are kept and
+  retried on the next cycle, oldest first, so Home Assistant ends on the
+  current position.
+- A read-only map preview of the last fix, with the service state, last send,
+  queue and permissions on the home screen.
+- Start and stop from the bar, a manual send, and a log with the accuracy and
+  provider of every fix.
+- English and German; the launcher name is *Location* and *Standort*.
 
 ## Home Assistant setup
 
-1. In Home Assistant go to **Settings → Devices & services → Add integration →
-   OwnTracks**.
-2. Home Assistant shows a **webhook URL** (and an optional encryption key). sokuseki
-   uses the unencrypted HTTP mode, so only the URL is needed. Keep the URL private: the
-   long webhook ID is the only secret in HTTP mode.
-3. Enter the URL, a username (sent as `X-Limit-U`), and a device name (sent as
+1. In Home Assistant open **Settings → Devices & services → Add
+   integration → OwnTracks**.
+2. Home Assistant shows a webhook URL and an optional encryption key. sokuseki
+   uses the unencrypted HTTP mode, so only the URL is needed. Keep it private:
+   in HTTP mode the long webhook ID is the only secret.
+3. Enter the URL, a username (sent as `X-Limit-U`) and a device name (sent as
    `X-Limit-D`) in the app.
-4. The tracker appears in Home Assistant as `device_tracker.<username>_<device>`.
+4. The tracker appears as `device_tracker.<username>_<device>`.
 
-The app sends the same JSON fields as the Android OwnTracks app (`_type`, `lat`, `lon`,
-`acc`, `tst`, `batt`, `bs`, `tid`, `conn`, `topic`, ...). Home Assistant requires a
-non-zero accuracy and the `X-Limit-U` header; both are always included.
+The app sends the same JSON fields as the Android OwnTracks app (`_type`,
+`lat`, `lon`, `acc`, `tst`, `batt`, `bs`, `tid`, `conn`, `topic`, ...). Home
+Assistant requires a non-zero accuracy and the `X-Limit-U` header; both are
+always included.
 
 ## Build
 
-Requirements:
+The CI build uses JDK 17; the release workflow uses JDK 21 and restores the
+shared signing key from repository secrets. Android SDK platform 36 is
+required. MMD `1.0.2` is resolved from `~/.m2` when present, otherwise from
+Maven Central.
 
-- JDK 17 or newer (the build box uses Temurin 21),
-- Android SDK with platform 36 and build-tools 34+,
-- MMD `1.0.2` in `~/.m2` for the local build (`mavenLocal()`); CI uses Maven Central.
+```sh
+./gradlew :app:assembleDebug
+# -> app/build/outputs/apk/debug/app-debug.apk
 
-```bash
-./gradlew :app:assembleDebug --offline
-./gradlew :app:assembleRelease --offline
-./gradlew :app:testDebugUnitTest --offline
+./gradlew :app:testDebugUnitTest
+# -> app/build/reports/tests/testDebugUnitTest/index.html
+
+./gradlew :app:assembleRelease
+# -> app/build/outputs/apk/release/app-release.apk
+
 adb install -r app/build/outputs/apk/release/app-release.apk
+# -> installs over a build signed with the same key
 ```
 
-Locally the release build uses the shared Kompakt key, kept outside the repository
-(the keystore and its properties file). In CI the same key is restored into the gitignored
-`signing/` directory from repository secrets. Without either source the release APK is
-unsigned and cannot be installed.
+The screenshot build is made with `-Pdemo`:
 
-The UI is bilingual: English is the default resource set, German lives in
-`app/src/main/res/values-de/strings.xml`. The launcher name is “Location” / “Standort”.
+```sh
+./gradlew :app:assembleDebug -Pdemo
+# -> app/build/outputs/apk/demo/sokuseki-demo.apk
+```
+
+It uses invented fixes, an invented webhook and no location, network or
+service. Its application id is `de.asdfghasdfgh.sokuseki.demo`, so it installs
+beside the real app. It must not be published.
+
+A release build needs the shared key in `signing/signing.keystore` and
+`signing/signing.properties`. There is no fallback key in the repository:
+without one, `assembleRelease` writes an unsigned APK that cannot be installed.
 
 ## Configuration
 
-The in-app settings screen is the normal way to configure the app. For a device that is
-prepared from a build machine, `local.properties` can provide first-start defaults. The
-file is gitignored, so the private webhook never lands in the repository:
+The settings screen is the normal way to configure the app. For a device
+prepared from a build machine, the gitignored `local.properties` can supply
+first-start defaults:
 
 ```properties
 sdk.dir=/path/to/Android/sdk
@@ -90,110 +120,90 @@ owntracks.device=kompakt
 owntracks.tid=kt
 ```
 
-Those values become `BuildConfig` fields. Without `local.properties` the app starts with
-empty fields and asks for the URL in the UI. The CI release is built without
-`local.properties`, so its APK contains no private defaults.
+Those values become `BuildConfig` fields. The CI and demo builds contain no
+private webhook.
 
-## Permissions
-
-The app asks for:
-
-- precise location and background location,
-- notifications (Android 13+ only; the Kompakt runs Android 12),
-- exemption from battery optimization,
-- exact alarms.
-
-Granting battery-optimization exemption and background location is important for reliable
-updates in deep sleep. The status section shows which permissions are still missing and
-offers shortcuts to the relevant system screens.
+| Setting | Default | Effect |
+|---|---|---|
+| Webhook URL | empty | required; must start with `http://` or `https://` |
+| Username | empty | required; `X-Limit-U`, also the Basic-auth user |
+| Device ID | empty | required; `X-Limit-D` |
+| Tracker ID | empty | optional `tid` in the payload |
+| Password | empty | optional; adds HTTP Basic authentication |
+| Interval | 5 min | 1 to 120 minutes; also the alarm interval in Doze |
+| Self-signed TLS | off | accepts any certificate and host name; weakens TLS |
+| Service | stopped | **Save & start** stores the settings and starts |
 
 ## How a cycle works
 
 1. The foreground service and the alarm wake the device.
 2. A partial wake lock is held for at most three minutes.
-3. The best recent fix is chosen from GPS, network, passive, and cached providers; a fresh
-   fix is requested if the cached one is stale.
-4. The JSON payload is posted to the webhook with `X-Limit-U` / `X-Limit-D`.
-5. On failure the payload is appended to `files/pending.jsonl` (the newest 20 fixes are
-   kept) and retried on the next cycle. On recovery the oldest queued fixes are sent
-   first and the current fix last, so Home Assistant never jumps back to an old position.
+3. The best recent fix is chosen from GPS, network, passive and cached
+   providers. A network fix is used without waiting for GPS only when its
+   accuracy is 50 m or better; fixes older than 3 minutes and fixes worse than
+   100 m are ignored.
+4. The JSON payload is posted to the webhook with `X-Limit-U` and `X-Limit-D`.
+5. On a retryable failure the payload is appended to `files/pending.jsonl`
+   (newest 20). On recovery the oldest queued fixes go first and the current
+   fix last.
 6. The next alarm is scheduled.
 
-The default interval is 5 minutes. Values from 1 to 120 minutes are accepted. With exact
-alarms granted, the watchdog can fire at the configured interval even in Doze; without
-the permission Android may defer the alarm.
+The in-service loop and the alarm watchdog deliberately overlap; a minimum gap
+of half the interval prevents two points a few seconds apart.
 
-## Release and signing
+## Permissions
 
-- `versionName = "0.1.1"`, tag `v0.1.1`, `versionCode = 10_001` (the same
-  `major * 10_000_000 + minor * 10_000 + patch` scheme as the other Kompakt apps).
-- The shared signing key is the shop's release key, kept outside the repository (the same key
-  as the other apps). GitHub Actions restores it from the repository secrets
-  `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, and
-  `SIGNING_KEY_PASSWORD`.
-- Pushing a `v*` tag runs `.github/workflows/release.yml`, verifies the signing
-  certificate, checks that `versionName` matches the tag, and attaches
-  `sokuseki-v0.1.1.apk`, `sokuseki.apk`, and their SHA-256 files to the GitHub release.
-- The expected certificate SHA-256 digest is
-  `311b5cbb24e690121d1d2df664cb879e7a88b74ffee5be87c897c04a59aa6665`, the same key
-  used by `aikotoba`, `ie`, `norikae`, and `etsuran`.
+The app asks for precise and background location, notifications (Android 13+
+only; the Kompakt runs Android 12), exemption from battery optimization, and
+exact alarms. The status screen shows which are still missing and offers the
+relevant system screens. Background location and the battery exemption matter
+for updates in deep sleep; without exact alarms Android may defer the watchdog.
 
-## Verified on the Kompakt
+## Status
+
+`0.2.0`, `versionCode 20000`, is the version in this tree and is tagged
+`v0.2.0`. The newest published release is `v0.1.1`; the download link always
+points at the newest release:
+
+<https://github.com/baud-9600/sokuseki/releases/latest/download/sokuseki.apk>
 
 Tested on a Mudita Kompakt running MuditaOS K 1.6.1 (Android 12):
 
-- a manual send reached the real Home Assistant webhook with HTTP 200,
-- one-minute cycles continued with the screen off and with the device forced into
-  `IDLE`/deep Doze,
-- after a simulated reboot the foreground service was running again and sending,
-- after an app update (`MY_PACKAGE_REPLACED`) the service restarted on its own,
-- with Wi-Fi and mobile data disabled, two fixes were queued; after restoring the
-  network the queue drained and the next request returned HTTP 200,
+- a manual send reached the real Home Assistant webhook with HTTP 200;
+- one-minute cycles continued with the screen off and the device forced into
+  deep Doze;
+- after a simulated reboot the foreground service was running and sending;
+- after an app update the service restarted on its own;
+- with Wi-Fi and mobile data off, two fixes were queued and drained after the
+  network returned, with the next request at HTTP 200;
 - the release APK is signed with the shared certificate
-  `311b5cbb24e690121d1d2df664cb879e7a88b74ffee5be87c897c04a59aa6665` and installs over
-  the previous release build,
-- the German and English resource sets are both present in the release APK.
+  `311b5cbb24e690121d1d2df664cb879e7a88b74ffee5be87c897c04a59aa6665` and
+  installs over the previous release.
 
-## False “away” at home
+There are unit tests for the payload, the request headers and the queue. There
+are no instrumentation tests.
 
-A single inaccurate fix can be enough for Home Assistant to mark the phone as away.
-The app now protects against that in three ways:
+Known limits:
 
-- a network fix is only used without waiting for GPS when its accuracy is 50 m or
-  better,
-- fixes older than 3 minutes are ignored,
-- fixes with an accuracy worse than 100 m are not sent.
+- HTTP webhook only. MQTT and the OwnTracks Recorder `/pub` endpoint are not
+  implemented.
+- No OwnTracks region, waypoint or beacon messages.
+- Payload encryption is not implemented; use HTTPS or a trusted LAN.
+- The queue keeps the newest 20 fixes. Older points are dropped during a long
+  outage; the current position matters more than a complete history.
+- The map loads tiles from OpenFreeMap and sends the visible area and the IP
+  address there. Without a network it stays empty.
+- The self-signed option turns off certificate and host-name checking. Use it
+  only on a trusted network.
 
-The log line for every send includes the accuracy and provider, for example
-`Gesendet: 49.43465, 8.52694 ±64 m über network (HTTP 200)`. This makes it easy to see
-whether an outlier came from GPS or from the network provider.
+Two Home Assistant settings are still recommended. `max_gps_accuracy: 100`
+makes Home Assistant ignore reports worse than 100 m, and a Home zone radius of
+about 200–250 m stops a 180 m drift counting as leaving home. If the old
+`org.owntracks.android` app is installed, stop or uninstall it: it uses the
+same identification and can feed the same tracker with a second stream.
 
-Two Home Assistant settings are still recommended:
-
-```yaml
-owntracks:
-  max_gps_accuracy: 100
-```
-
-- `max_gps_accuracy` makes Home Assistant ignore reports that are less accurate than
-  100 m.
-- Increase the Home zone radius to about **200–250 m** if the house/garden is larger
-  than the default 100 m zone; a 180 m GPS/network drift then no longer counts as
-  leaving home.
-- If the old `org.owntracks.android` app is still installed, stop or uninstall it. It
-  uses the same `mk`/`kompakt` identification and can otherwise feed the same Home
-  Assistant tracker with a second, independent location stream.
-
-## Scope and limitations
-
-- HTTP webhook only. MQTT and the OwnTracks Recorder `/pub` endpoint are not implemented.
-- No OwnTracks region/waypoint or beacon messages.
-- Payload encryption (Home Assistant's optional libsodium key) is not implemented; use
-  HTTPS or a trusted LAN.
-- The queue keeps the newest 20 fixes. Older points are intentionally dropped during a
-  long outage; the current position matters more than a complete history.
-- The webhook URL is stored in the app's private preferences. It is not committed to git.
-
-## License
+## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+Copyright (c) 2026 Manuel Kuklinski.
