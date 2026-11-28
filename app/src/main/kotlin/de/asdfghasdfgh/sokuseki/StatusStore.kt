@@ -39,6 +39,10 @@ object StatusStore {
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = p
+        if (Demo.enabled) {
+            _state.value = Demo.status()
+            return
+        }
         _state.value = RunStatus(
             running = TrackingService.isRunning,
             lastFixAt = p.getLong(KEY_FIX_AT, 0),

@@ -57,15 +57,18 @@ class ConfigStore(context: Context) {
     private val prefs = context.applicationContext
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun load(): TrackConfig = TrackConfig(
-        url = prefs.getString(KEY_URL, BuildConfig.DEFAULT_WEBHOOK_URL).orEmpty(),
-        user = prefs.getString(KEY_USER, BuildConfig.DEFAULT_USER).orEmpty(),
-        device = prefs.getString(KEY_DEVICE, BuildConfig.DEFAULT_DEVICE).orEmpty(),
-        tid = prefs.getString(KEY_TID, BuildConfig.DEFAULT_TID).orEmpty(),
-        password = prefs.getString(KEY_PASSWORD, "").orEmpty(),
-        intervalMinutes = prefs.getInt(KEY_INTERVAL, TrackConfig.DEFAULT_INTERVAL_MINUTES),
-        trustAllCerts = prefs.getBoolean(KEY_TRUST_ALL, false),
-    ).normalized()
+    fun load(): TrackConfig {
+        val defaults = TrackConfig()
+        return TrackConfig(
+            url = prefs.getString(KEY_URL, defaults.url).orEmpty(),
+            user = prefs.getString(KEY_USER, defaults.user).orEmpty(),
+            device = prefs.getString(KEY_DEVICE, defaults.device).orEmpty(),
+            tid = prefs.getString(KEY_TID, defaults.tid).orEmpty(),
+            password = prefs.getString(KEY_PASSWORD, "").orEmpty(),
+            intervalMinutes = prefs.getInt(KEY_INTERVAL, TrackConfig.DEFAULT_INTERVAL_MINUTES),
+            trustAllCerts = prefs.getBoolean(KEY_TRUST_ALL, false),
+        ).normalized()
+    }
 
     fun save(config: TrackConfig) {
         val normalized = config.normalized()

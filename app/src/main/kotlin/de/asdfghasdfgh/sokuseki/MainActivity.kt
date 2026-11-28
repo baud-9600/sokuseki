@@ -164,11 +164,22 @@ private fun HomeScreen(
     }
 
     fun sendNow() {
+        if (Demo.enabled) return
         if (ConfigStore(context).load().validationError() != null) {
             onSettings()
         } else {
             TrackingService.sendNow(context)
         }
+    }
+
+    // In a demo build the bar only flips the rendered state: no permission
+    // prompts, no foreground service and no request.
+    fun toggleRunning() {
+        if (Demo.enabled) {
+            StatusStore.setRunning(!status.running)
+            return
+        }
+        if (status.running) stopTracking(context) else start()
     }
 
     Screen(
@@ -177,13 +188,13 @@ private fun HomeScreen(
             if (status.running) {
                 BarIcon(
                     BarIcons.Stop,
-                    { stopTracking(context) },
+                    { toggleRunning() },
                     stringResource(R.string.cd_stop_tracking),
                 )
             } else {
                 BarIcon(
                     BarIcons.Play,
-                    { start() },
+                    { toggleRunning() },
                     stringResource(R.string.cd_start_tracking),
                 )
             }
@@ -433,6 +444,7 @@ private fun SettingsScreen(onBack: () -> Unit) {
         }
         store.save(candidate)
         message = context.getString(R.string.message_saved)
+        if (Demo.enabled) return
         val missing = buildList {
             if (!permissions.fine) {
                 add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -757,6 +769,11 @@ private fun rememberPermissions(context: Context): Permissions {
 }
 
 private fun startTracking(context: Context, batteryExempt: Boolean, onMessage: (String) -> Unit) {
+    if (Demo.enabled) {
+        StatusStore.setRunning(true)
+        onMessage(context.getString(R.string.message_started))
+        return
+    }
     TrackingService.start(context)
     StatusStore.log(context.getString(R.string.log_started))
     onMessage(context.getString(R.string.message_started))

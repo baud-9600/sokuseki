@@ -15,6 +15,10 @@ fun localString(key: String): String =
         .replace("\\", "\\\\")
         .replace("\"", "\\\"")
 
+// -Pdemo builds the invented-data variant for screenshots. It installs beside the
+// real app and must never be published.
+val demoBuild = providers.gradleProperty("demo").isPresent
+
 android {
     namespace = "de.asdfghasdfgh.sokuseki"
     compileSdk = 36
@@ -32,12 +36,23 @@ android {
         versionCode = 10_001
         versionName = "0.1.1"
 
+        // Consumed by StatusStore, ConfigStore and MainActivity to draw invented
+        // data instead of touching location, the network or a service.
+        buildConfigField("boolean", "DEMO", demoBuild.toString())
+        if (demoBuild) applicationIdSuffix = ".demo"
+
         // Defaults for the first start. They live in the gitignored local.properties,
         // so the private Home Assistant webhook never ends up in the repository.
-        buildConfigField("String", "DEFAULT_WEBHOOK_URL", "\"${localString("owntracks.url")}\"")
-        buildConfigField("String", "DEFAULT_USER", "\"${localString("owntracks.user")}\"")
-        buildConfigField("String", "DEFAULT_DEVICE", "\"${localString("owntracks.device")}\"")
-        buildConfigField("String", "DEFAULT_TID", "\"${localString("owntracks.tid")}\"")
+        // A -Pdemo build gets invented values so the real webhook is not embedded.
+        val defaultUrl =
+            if (demoBuild) "https://example.invalid/owntracks" else localString("owntracks.url")
+        val defaultUser = if (demoBuild) "demo" else localString("owntracks.user")
+        val defaultDevice = if (demoBuild) "kompakt" else localString("owntracks.device")
+        val defaultTid = if (demoBuild) "" else localString("owntracks.tid")
+        buildConfigField("String", "DEFAULT_WEBHOOK_URL", "\"$defaultUrl\"")
+        buildConfigField("String", "DEFAULT_USER", "\"$defaultUser\"")
+        buildConfigField("String", "DEFAULT_DEVICE", "\"$defaultDevice\"")
+        buildConfigField("String", "DEFAULT_TID", "\"$defaultTid\"")
     }
 
     // Prefer the shared key in the home directory (the one used by all other
@@ -123,6 +138,17 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // The demo and real debug builds share the variant name, so keep a copy of the
+    // demo APK under its own name instead of overwriting app-debug.apk.
+    if (demoBuild) {
+        val demoApk = tasks.register<Copy>("demoApk") {
+            from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
+            into(layout.buildDirectory.dir("outputs/apk/demo"))
+            rename { "sokuseki-demo.apk" }
+        }
+        tasks.matching { it.name == "assembleDebug" }.configureEach { finalizedBy(demoApk) }
     }
 
     packaging {
