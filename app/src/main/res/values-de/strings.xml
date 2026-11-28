@@ -6,7 +6,6 @@
     <string name="screen_subtitle">足跡 · OwnTracks → Home Assistant</string>
     <string name="menu_title">Menü</string>
     <string name="settings_title">Einstellungen</string>
-    <string name="menu_stop_service">Dienst stoppen</string>
     <string name="menu_status_details">Statusdetails</string>
     <string name="menu_about">Über</string>
     <string name="status_running">● Dienst läuft</string>
@@ -15,6 +14,8 @@
     <string name="service_running">läuft</string>
     <string name="service_stopped">gestoppt</string>
     <string name="map_no_position">Noch keine Position</string>
+    <string name="cd_start_tracking">Tracking starten</string>
+    <string name="cd_stop_tracking">Tracking stoppen</string>
 
     <string name="section_connection">Verbindung</string>
     <string name="field_webhook_url">Webhook-URL</string>

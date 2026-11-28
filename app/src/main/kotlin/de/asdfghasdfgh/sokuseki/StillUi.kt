@@ -21,10 +21,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -133,6 +137,31 @@ object BarIcons {
         }
     }
 
+    /** The triangle that starts the service. */
+    val Play: DrawScope.() -> Unit = {
+        val w = 2.5.dp.toPx()
+        val triangle = Path().apply {
+            moveTo(size.width * 0.38f, size.height * 0.24f)
+            lineTo(size.width * 0.76f, size.height * 0.5f)
+            lineTo(size.width * 0.38f, size.height * 0.76f)
+            close()
+        }
+        drawPath(triangle, Color.Black, style = Stroke(w, join = StrokeJoin.Round))
+    }
+
+    /** The square that stops it. */
+    val Stop: DrawScope.() -> Unit = {
+        val w = 2.5.dp.toPx()
+        val left = size.width * 0.28f
+        val right = size.width * 0.72f
+        val top = size.height * 0.28f
+        val bottom = size.height * 0.72f
+        drawLine(Color.Black, Offset(left, top), Offset(right, top), w, StrokeCap.Round)
+        drawLine(Color.Black, Offset(right, top), Offset(right, bottom), w, StrokeCap.Round)
+        drawLine(Color.Black, Offset(right, bottom), Offset(left, bottom), w, StrokeCap.Round)
+        drawLine(Color.Black, Offset(left, bottom), Offset(left, top), w, StrokeCap.Round)
+    }
+
     /** Still's settings glyph: three lines, each with a knob. */
     val Settings: DrawScope.() -> Unit = {
         val k = size.width / 24f
@@ -147,8 +176,24 @@ object BarIcons {
 
 /** A 48 dp target around a 24 dp glyph, as a top bar wants. */
 @Composable
-fun BarIcon(draw: DrawScope.() -> Unit, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+fun BarIcon(
+    draw: DrawScope.() -> Unit,
+    onClick: () -> Unit,
+    contentDescription: String? = null,
+) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .clickable(onClick = onClick)
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                }
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.size(30.dp), onDraw = draw)
     }
 }
