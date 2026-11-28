@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mudita.mmd.components.buttons.ButtonMMD
 import com.mudita.mmd.components.divider.HorizontalDividerMMD
 import com.mudita.mmd.components.text.TextMMD
 
@@ -150,5 +151,18 @@ object BarIcons {
 fun BarIcon(draw: DrawScope.() -> Unit, onClick: () -> Unit) {
     Box(Modifier.size(48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(30.dp), onDraw = draw)
+    }
+}
+
+/** The one filled action of a screen, as Still's 56 dp primary button. */
+@Composable
+fun PrimaryButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    ButtonMMD(onClick, modifier.height(56.dp), enabled) {
+        TextMMD(text, style = MaterialTheme.typography.titleMedium, maxLines = 1)
     }
 }

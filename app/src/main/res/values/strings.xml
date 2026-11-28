@@ -6,8 +6,12 @@
     <string name="screen_subtitle">足跡 · OwnTracks → Home Assistant</string>
     <string name="menu_title">Menu</string>
     <string name="settings_title">Settings</string>
+    <string name="menu_stop_service">Stop service</string>
     <string name="status_running">● Service running</string>
     <string name="status_stopped">○ Service stopped</string>
+    <string name="status_service">Service</string>
+    <string name="service_running">running</string>
+    <string name="service_stopped">stopped</string>
 
     <string name="section_connection">Connection</string>
     <string name="field_webhook_url">Webhook URL</string>
@@ -25,6 +29,7 @@
     <string name="button_save_start">Save &amp; start</string>
     <string name="button_send_now">Send now</string>
     <string name="button_stop">Stop</string>
+    <string name="button_start">Start</string>
 
     <string name="message_started">Service started.</string>
     <string name="message_saved">Saved.</string>
@@ -56,6 +61,7 @@
     <string name="status_last_http">Last HTTP status</string>
     <string name="status_error">Error</string>
     <string name="logs_title">Log</string>
+    <string name="log_empty">No entries yet.</string>
     <string name="footer">MMD · E Ink · %1$s</string>
 
     <string name="notification_channel_name">Location tracking</string>

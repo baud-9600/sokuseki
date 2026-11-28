@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Route { Home, Menu, Settings, Permissions }
+private enum class Route { Home, Menu, Settings, Permissions, Log }
 
 @Composable
 private fun SokusekiRoot() {
@@ -98,9 +98,11 @@ private fun SokusekiRoot() {
             onBack = { route = Route.Home },
             onSettings = { route = Route.Settings },
             onPermissions = { route = Route.Permissions },
+            onLog = { route = Route.Log },
         )
         Route.Settings -> SettingsScreen(onBack = { route = Route.Home })
         Route.Permissions -> PermissionsScreen(onBack = { route = Route.Home })
+        Route.Log -> LogScreen(onBack = { route = Route.Home })
     }
 }
 
@@ -113,145 +115,116 @@ private fun HomeScreen(
     val context = LocalContext.current.applicationContext
     val status by StatusStore.state.collectAsStateWithLifecycle()
     val permissions = rememberPermissions(context)
-    var message by remember { mutableStateOf("") }
 
-    fun sendNow() {
-        if (ConfigStore(context).load().validationError() != null) {
-            message = context.getString(R.string.message_invalid_config)
-        } else {
-            TrackingService.sendNow(context)
-            message = context.getString(R.string.message_send_triggered)
+    fun startNow() {
+        startTracking(context, permissions.batteryExempt) {}
+    }
+
+    val backgroundLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { startNow() }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions.fine
+        when {
+            !fine -> onPermissions()
+            !permissions.background ->
+                backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+            else -> startNow()
         }
     }
 
-    fun stopTracking() {
-        ConfigStore(context).enabled = false
-        if (TrackingService.isRunning) TrackingService.stop(context)
-        StatusStore.setRunning(false)
-        StatusStore.log(context.getString(R.string.log_stopped))
-        message = context.getString(R.string.message_stopped)
+    fun start() {
+        if (ConfigStore(context).load().validationError() != null) {
+            onSettings()
+            return
+        }
+        val missing = buildList {
+            if (!permissions.fine) {
+                add(Manifest.permission.ACCESS_FINE_LOCATION)
+                add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+            if (Build.VERSION.SDK_INT >= 33 && !permissions.notifications) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        when {
+            missing.isNotEmpty() -> permissionLauncher.launch(missing.toTypedArray())
+            !permissions.background ->
+                backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+            else -> startNow()
+        }
+    }
+
+    fun sendNow() {
+        if (ConfigStore(context).load().validationError() != null) {
+            onSettings()
+        } else {
+            TrackingService.sendNow(context)
+        }
     }
 
     Screen(
         title = stringResource(R.string.screen_title),
         actions = {
             BarIcon(BarIcons.More, onMenu)
-            BarIcon(BarIcons.Plus) { sendNow() }
+            if (status.running) BarIcon(BarIcons.Plus) { sendNow() }
             BarIcon(BarIcons.Settings, onSettings)
         },
     ) {
         LazyColumnMMD(
             modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(bottom = 12.dp),
             isScrollbarVisible = true,
         ) {
-            item {
-                TextMMD(
-                    text = stringResource(R.string.screen_subtitle),
-                    fontSize = 14.sp,
-                )
-            }
-            item {
-                TextMMD(
-                    text = stringResource(
-                        if (status.running) R.string.status_running else R.string.status_stopped
-                    ),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            if (message.isNotBlank()) {
+            if (!status.running) {
                 item {
-                    TextMMD(
-                        text = message,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                    PrimaryButton(
+                        text = stringResource(R.string.button_start),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        onClick = { start() },
                     )
                 }
             }
-
             item {
-                OutlinedButtonMMD(
-                    onClick = { sendNow() },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    TextMMD(stringResource(R.string.button_send_now))
-                }
-            }
-            item {
-                OutlinedButtonMMD(
-                    onClick = { stopTracking() },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    TextMMD(stringResource(R.string.button_stop))
-                }
-            }
-
-            item { HorizontalDivider() }
-            item { SectionTitle(stringResource(R.string.section_status)) }
-            item {
-                StatusLine(
-                    stringResource(R.string.status_last_fix),
-                    formatTimestamp(
-                        status.lastFixAt,
-                        status.lastFixLat,
-                        status.lastFixLon,
-                        status.lastFixAcc,
+                ListRow(
+                    stringResource(R.string.status_service),
+                    stringResource(
+                        if (status.running) R.string.service_running else R.string.service_stopped
                     ),
                 )
             }
             item {
-                StatusLine(
+                ListRow(
+                    stringResource(R.string.status_last_fix),
+                    formatFixDetail(status.lastFixAt, status.lastFixAcc),
+                )
+            }
+            item {
+                ListRow(
                     stringResource(R.string.status_last_sent),
                     formatTimestamp(status.lastSentAt),
                 )
             }
             item {
-                StatusLine(
+                ListRow(
                     stringResource(R.string.status_queue),
                     stringResource(R.string.status_queue_value, status.pending),
                 )
             }
-            if (status.pending > 0) {
-                item {
-                    TextMMD(
-                        stringResource(R.string.status_queue_hint),
-                        fontSize = 10.sp,
-                    )
-                }
-            }
             item {
-                StatusLine(
+                ListRow(
                     stringResource(R.string.status_last_http),
                     if (status.lastCode == 0) "–" else status.lastCode.toString(),
                 )
             }
             if (status.lastError.isNotBlank()) {
                 item {
-                    StatusLine(stringResource(R.string.status_error), status.lastError)
+                    ListRow(stringResource(R.string.status_error), status.lastError)
                 }
             }
-            if (status.logs.isNotEmpty()) {
-                item {
-                    TextMMD(
-                        stringResource(R.string.logs_title),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                items(status.logs.takeLast(10)) { line ->
-                    TextMMD(
-                        text = line,
-                        fontSize = 10.sp,
-                        lineHeight = 13.sp,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-
-            item { HorizontalDivider() }
             item {
                 ListRow(
                     title = stringResource(R.string.section_permissions),
@@ -263,12 +236,6 @@ private fun HomeScreen(
                     onClick = onPermissions,
                 )
             }
-            item {
-                TextMMD(
-                    text = stringResource(R.string.footer, BuildConfig.VERSION_NAME),
-                    fontSize = 10.sp,
-                )
-            }
         }
     }
 }
@@ -278,7 +245,11 @@ private fun MenuScreen(
     onBack: () -> Unit,
     onSettings: () -> Unit,
     onPermissions: () -> Unit,
+    onLog: () -> Unit,
 ) {
+    val context = LocalContext.current.applicationContext
+    val status by StatusStore.state.collectAsStateWithLifecycle()
+
     Screen(stringResource(R.string.menu_title), onBack) {
         LazyColumnMMD(
             modifier = Modifier.fillMaxSize().navigationBarsPadding(),
@@ -287,6 +258,44 @@ private fun MenuScreen(
         ) {
             item { ListRow(stringResource(R.string.settings_title), onClick = onSettings) }
             item { ListRow(stringResource(R.string.section_permissions), onClick = onPermissions) }
+            item { ListRow(stringResource(R.string.logs_title), onClick = onLog) }
+            if (status.running) {
+                item {
+                    ListRow(
+                        stringResource(R.string.menu_stop_service),
+                        onClick = { stopTracking(context) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LogScreen(onBack: () -> Unit) {
+    val status by StatusStore.state.collectAsStateWithLifecycle()
+    Screen(stringResource(R.string.logs_title), onBack) {
+        LazyColumnMMD(
+            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            isScrollbarVisible = true,
+        ) {
+            if (status.logs.isEmpty()) {
+                item {
+                    TextMMD(stringResource(R.string.log_empty), fontSize = 13.sp)
+                }
+            } else {
+                items(status.logs) { line ->
+                    TextMMD(
+                        text = line,
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         }
     }
 }
@@ -627,14 +636,6 @@ private fun PermissionLine(label: String, granted: Boolean) {
     }
 }
 
-@Composable
-private fun StatusLine(label: String, value: String) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        TextMMD(label, fontSize = 11.sp)
-        TextMMD(value.ifBlank { "–" }, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
 private data class Permissions(
     val fine: Boolean,
     val background: Boolean,
@@ -691,6 +692,13 @@ private fun startTracking(context: Context, batteryExempt: Boolean, onMessage: (
     }
 }
 
+private fun stopTracking(context: Context) {
+    ConfigStore(context).enabled = false
+    if (TrackingService.isRunning) TrackingService.stop(context)
+    StatusStore.setRunning(false)
+    StatusStore.log(context.getString(R.string.log_stopped))
+}
+
 private fun hasPermission(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
@@ -703,6 +711,17 @@ private fun configErrorText(context: Context, error: ConfigError): String = when
         TrackConfig.MIN_INTERVAL_MINUTES,
         TrackConfig.MAX_INTERVAL_MINUTES,
     )
+}
+
+private fun formatFixDetail(millis: Long, accuracy: Float?): String {
+    if (millis <= 0) return "–"
+    val time = DateFormat.getDateTimeInstance(
+        DateFormat.SHORT,
+        DateFormat.MEDIUM,
+        Locale.getDefault(),
+    ).format(Date(millis))
+    val accuracyText = accuracy?.let { " · ±${it.roundToInt()} m" }.orEmpty()
+    return "$time$accuracyText"
 }
 
 private fun formatTimestamp(
