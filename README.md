@@ -21,12 +21,6 @@ updates when the screen is off. sokuseki reduces the problem to the parts that m
 The UI uses [Mudita MMD](https://github.com/mudita/MMD); locally it is resolved from
 `~/.m2`, in CI from Maven Central.
 
-## Screenshots
-
-| | |
-|---|---|
-| ![alt](docs/screenshots/home-status.png) || ![alt](docs/screenshots/settings.png) |
-
 ## Download
 
 The latest CI-built APK is attached to the GitHub release:
