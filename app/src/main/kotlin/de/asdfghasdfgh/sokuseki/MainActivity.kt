@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Route { Home, Menu, Settings, Permissions, Log }
+private enum class Route { Home, Menu, Settings, Permissions, Log, Details }
 
 @Composable
 private fun SokusekiRoot() {
@@ -99,10 +99,12 @@ private fun SokusekiRoot() {
             onSettings = { route = Route.Settings },
             onPermissions = { route = Route.Permissions },
             onLog = { route = Route.Log },
+            onDetails = { route = Route.Details },
         )
         Route.Settings -> SettingsScreen(onBack = { route = Route.Home })
         Route.Permissions -> PermissionsScreen(onBack = { route = Route.Home })
         Route.Log -> LogScreen(onBack = { route = Route.Home })
+        Route.Details -> DetailsScreen(onBack = { route = Route.Home })
     }
 }
 
@@ -204,26 +206,9 @@ private fun HomeScreen(
             }
             item {
                 ListRow(
-                    stringResource(R.string.status_last_sent),
-                    formatTimestamp(status.lastSentAt),
-                )
-            }
-            item {
-                ListRow(
                     stringResource(R.string.status_queue),
                     stringResource(R.string.status_queue_value, status.pending),
                 )
-            }
-            item {
-                ListRow(
-                    stringResource(R.string.status_last_http),
-                    if (status.lastCode == 0) "–" else status.lastCode.toString(),
-                )
-            }
-            if (status.lastError.isNotBlank()) {
-                item {
-                    ListRow(stringResource(R.string.status_error), status.lastError)
-                }
             }
             item {
                 ListRow(
@@ -246,6 +231,7 @@ private fun MenuScreen(
     onSettings: () -> Unit,
     onPermissions: () -> Unit,
     onLog: () -> Unit,
+    onDetails: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val status by StatusStore.state.collectAsStateWithLifecycle()
@@ -258,6 +244,7 @@ private fun MenuScreen(
         ) {
             item { ListRow(stringResource(R.string.settings_title), onClick = onSettings) }
             item { ListRow(stringResource(R.string.section_permissions), onClick = onPermissions) }
+            item { ListRow(stringResource(R.string.menu_status_details), onClick = onDetails) }
             item { ListRow(stringResource(R.string.logs_title), onClick = onLog) }
             if (status.running) {
                 item {
@@ -265,6 +252,36 @@ private fun MenuScreen(
                         stringResource(R.string.menu_stop_service),
                         onClick = { stopTracking(context) },
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailsScreen(onBack: () -> Unit) {
+    val status by StatusStore.state.collectAsStateWithLifecycle()
+    Screen(stringResource(R.string.menu_status_details), onBack) {
+        LazyColumnMMD(
+            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+            contentPadding = PaddingValues(bottom = 12.dp),
+            isScrollbarVisible = true,
+        ) {
+            item {
+                ListRow(
+                    stringResource(R.string.status_last_sent),
+                    formatTimestamp(status.lastSentAt),
+                )
+            }
+            item {
+                ListRow(
+                    stringResource(R.string.status_last_http),
+                    if (status.lastCode == 0) "–" else status.lastCode.toString(),
+                )
+            }
+            if (status.lastError.isNotBlank()) {
+                item {
+                    ListRow(stringResource(R.string.status_error), status.lastError)
                 }
             }
         }

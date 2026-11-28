@@ -7,6 +7,7 @@
     <string name="menu_title">Menü</string>
     <string name="settings_title">Einstellungen</string>
     <string name="menu_stop_service">Dienst stoppen</string>
+    <string name="menu_status_details">Statusdetails</string>
     <string name="status_running">● Dienst läuft</string>
     <string name="status_stopped">○ Dienst gestoppt</string>
     <string name="status_service">Dienst</string>
