@@ -11,10 +11,12 @@ no Google Play Services, no FusedLocationProvider and no MQTT library.
 *Sokuseki* (足跡) means footprints or tracks, the trail the phone leaves
 behind. The application id is `de.asdfghasdfgh.sokuseki`.
 
-| | | |
-|:--:|:--:|:--:|
-| <img src="docs/screenshots/home.png" width="240" alt="Home, with sample fixes"> | <img src="docs/screenshots/settings.png" width="240" alt="Settings, with a sample webhook"> | <img src="docs/screenshots/about.png" width="240" alt="About, with the libraries and their licences"> |
-| *Home, with sample fixes: the last fix on the map, the service, the queue and the permissions* | *Settings, with a sample webhook: address, user, device, tracker and interval* | *About: the libraries and their licences* |
+| | |
+|:--:|:--:|
+| <img src="docs/screenshots/home.png" width="240" alt="Home, with sample fixes"> | <img src="docs/screenshots/settings.png" width="240" alt="Settings, with a sample webhook"> |
+| *Home, with sample fixes: the last fix on the map, the service, the queue and the permissions* | *Settings, with a sample webhook: address, user, device, tracker and interval* |
+| <img src="docs/screenshots/about.png" width="240" alt="About, with version, licence and libraries"> | |
+| *About: version, licence and the libraries with their licences* | |
 
 Taken on a real Mudita Kompakt, with sample data.
 
