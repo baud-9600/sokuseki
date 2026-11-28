@@ -25,6 +25,8 @@ android {
         // foreground-service and exact-alarm rules predictable.
         minSdk = 31
         targetSdk = 31
+        // MapLibre ships native code for every ABI; the Kompakt is arm64.
+        ndk { abiFilters += "arm64-v8a" }
         // The release tag packs the version: major * 10_000_000 + minor * 10_000 + patch.
         // v0.1.1 -> 10_001.
         versionCode = 10_001
@@ -125,6 +127,8 @@ android {
 
     packaging {
         resources.excludes += setOf("META-INF/versions/**", "META-INF/*.kotlin_module")
+        // Compressed native libs are exempt from the 16 KB alignment check.
+        jniLibs { useLegacyPackaging = true }
     }
 
     sourceSets {
@@ -148,6 +152,9 @@ dependencies {
 
     // Mudita Mindful Design, resolved from ~/.m2 (see settings.gradle.kts).
     implementation(libs.mmd)
+
+    // Home map: the same monochrome OpenFreeMap style as norikae.
+    implementation(libs.maplibre)
 
     testImplementation(libs.junit4)
     // The JVM test runtime needs a real org.json; android.jar only has stubs.

@@ -13,6 +13,7 @@
     <string name="status_service">Service</string>
     <string name="service_running">running</string>
     <string name="service_stopped">stopped</string>
+    <string name="map_no_position">No position yet</string>
 
     <string name="section_connection">Connection</string>
     <string name="field_webhook_url">Webhook URL</string>

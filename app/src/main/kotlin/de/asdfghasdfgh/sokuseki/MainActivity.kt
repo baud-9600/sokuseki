@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -101,7 +102,10 @@ private fun SokusekiRoot() {
             onLog = { route = Route.Log },
             onDetails = { route = Route.Details },
         )
-        Route.Settings -> SettingsScreen(onBack = { route = Route.Home })
+        Route.Settings -> SettingsScreen(
+            onBack = { route = Route.Home },
+            onPermissions = { route = Route.Permissions },
+        )
         Route.Permissions -> PermissionsScreen(onBack = { route = Route.Home })
         Route.Log -> LogScreen(onBack = { route = Route.Home })
         Route.Details -> DetailsScreen(onBack = { route = Route.Home })
@@ -117,48 +121,6 @@ private fun HomeScreen(
     val context = LocalContext.current.applicationContext
     val status by StatusStore.state.collectAsStateWithLifecycle()
     val permissions = rememberPermissions(context)
-
-    fun startNow() {
-        startTracking(context, permissions.batteryExempt) {}
-    }
-
-    val backgroundLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { startNow() }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions.fine
-        when {
-            !fine -> onPermissions()
-            !permissions.background ->
-                backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
-            else -> startNow()
-        }
-    }
-
-    fun start() {
-        if (ConfigStore(context).load().validationError() != null) {
-            onSettings()
-            return
-        }
-        val missing = buildList {
-            if (!permissions.fine) {
-                add(Manifest.permission.ACCESS_FINE_LOCATION)
-                add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            }
-            if (Build.VERSION.SDK_INT >= 33 && !permissions.notifications) {
-                add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-        when {
-            missing.isNotEmpty() -> permissionLauncher.launch(missing.toTypedArray())
-            !permissions.background ->
-                backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
-            else -> startNow()
-        }
-    }
 
     fun sendNow() {
         if (ConfigStore(context).load().validationError() != null) {
@@ -181,14 +143,12 @@ private fun HomeScreen(
             contentPadding = PaddingValues(bottom = 12.dp),
             isScrollbarVisible = true,
         ) {
-            if (!status.running) {
-                item {
-                    PrimaryButton(
-                        text = stringResource(R.string.button_start),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        onClick = { start() },
-                    )
-                }
+            item {
+                MiniMap(
+                    lat = status.lastFixLat,
+                    lon = status.lastFixLon,
+                    modifier = Modifier.fillMaxWidth().height(140.dp),
+                )
             }
             item {
                 ListRow(
@@ -318,11 +278,12 @@ private fun LogScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun SettingsScreen(onBack: () -> Unit) {
+private fun SettingsScreen(onBack: () -> Unit, onPermissions: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val store = remember { ConfigStore(context) }
     val initial = remember { store.load() }
     val permissions = rememberPermissions(context)
+    val status by StatusStore.state.collectAsStateWithLifecycle()
 
     var url by remember { mutableStateOf(initial.url) }
     var user by remember { mutableStateOf(initial.user) }
@@ -340,6 +301,45 @@ private fun SettingsScreen(onBack: () -> Unit) {
     val backgroundLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { startTrackingNow() }
+
+    val switchPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions.fine
+        when {
+            !fine -> onPermissions()
+            !permissions.background ->
+                backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+            else -> startTrackingNow()
+        }
+    }
+
+    fun setTracking(on: Boolean) {
+        if (!on) {
+            stopTracking(context)
+            return
+        }
+        val error = ConfigStore(context).load().validationError()
+        if (error != null) {
+            message = configErrorText(context, error)
+            return
+        }
+        val missing = buildList {
+            if (!permissions.fine) {
+                add(Manifest.permission.ACCESS_FINE_LOCATION)
+                add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+            if (Build.VERSION.SDK_INT >= 33 && !permissions.notifications) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        when {
+            missing.isNotEmpty() -> switchPermissionLauncher.launch(missing.toTypedArray())
+            !permissions.background ->
+                backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+            else -> startTrackingNow()
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -396,6 +396,20 @@ private fun SettingsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
             isScrollbarVisible = true,
         ) {
+            item {
+                ListRow(
+                    title = stringResource(R.string.status_service),
+                    detail = stringResource(
+                        if (status.running) R.string.service_running else R.string.service_stopped
+                    ),
+                    onClick = { setTracking(!status.running) },
+                ) {
+                    SwitchMMD(
+                        checked = status.running,
+                        onCheckedChange = { setTracking(it) },
+                    )
+                }
+            }
             item { SectionTitle(stringResource(R.string.section_connection)) }
             item {
                 TextFieldMMD(
