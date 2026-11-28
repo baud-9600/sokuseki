@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Location</string>
 
-    <string name="screen_title">Sokuseki</string>
+    <string name="screen_title">Location</string>
     <string name="screen_subtitle">足跡 · OwnTracks → Home Assistant</string>
     <string name="menu_title">Menu</string>
     <string name="settings_title">Settings</string>
