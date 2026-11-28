@@ -1,5 +1,7 @@
 # 足跡 sokuseki — Location
 
+[![build](https://github.com/baud-9600/sokuseki/actions/workflows/build.yml/badge.svg)](https://github.com/baud-9600/sokuseki/actions/workflows/build.yml)
+
 A small, deliberately boring OwnTracks client for the **Mudita Kompakt** (Android 12,
 E Ink). It posts OwnTracks-compatible location messages to a **Home Assistant OwnTracks
 HTTP webhook** and is built to keep working when the phone is asleep.
