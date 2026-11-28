@@ -8,6 +8,13 @@ HTTP webhook** and is built to keep working when the phone is asleep.
 
 *Sokuseki* (足跡) means footprints or tracks — the trail the phone leaves behind.
 
+| | | |
+|:--:|:--:|:--:|
+| ![Home](docs/screenshots/home.png) | ![Settings](docs/screenshots/settings.png) | ![About](docs/screenshots/about.png) |
+| *Home, with sample fixes: the last fix on the map, the service, the queue and the permissions* | *Settings, with a sample webhook: address, user, device, tracker and interval* | *About: the libraries and their licences* |
+
+Taken on a real Mudita Kompakt, with sample data.
+
 The regular OwnTracks app is powerful, but on the Kompakt it is easy to lose location
 updates when the screen is off. sokuseki reduces the problem to the parts that matter:
 
