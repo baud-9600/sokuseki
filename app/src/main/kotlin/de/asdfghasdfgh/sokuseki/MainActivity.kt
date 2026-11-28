@@ -282,18 +282,12 @@ private fun AboutScreen(onBack: () -> Unit) {
             contentPadding = PaddingValues(bottom = 12.dp),
             isScrollbarVisible = true,
         ) {
+            item { SectionTitle(stringResource(R.string.about_app)) }
+            item { ListRow(stringResource(R.string.about_version), BuildConfig.VERSION_NAME) }
+            item { ListRow(stringResource(R.string.about_licence), "MIT") }
             item { SectionTitle(stringResource(R.string.about_libraries)) }
             items(ABOUT_LIBRARIES) { (name, licence) ->
                 ListRow(name, licence)
-            }
-            item { SectionTitle(stringResource(R.string.about_licence)) }
-            item { ListRow("Sokuseki", "MIT License") }
-            item {
-                TextMMD(
-                    text = stringResource(R.string.about_copyright),
-                    fontSize = 10.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
             }
             item { SectionTitle(stringResource(R.string.about_privacy)) }
             item {

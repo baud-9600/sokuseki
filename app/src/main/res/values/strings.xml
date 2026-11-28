@@ -69,8 +69,9 @@
     <string name="footer">MMD · E Ink · %1$s</string>
 
     <string name="about_libraries">Libraries</string>
+    <string name="about_app">This app</string>
+    <string name="about_version">Version</string>
     <string name="about_licence">Licence</string>
-    <string name="about_copyright">© 2026 Manuel Kuklinski</string>
     <string name="about_privacy">Privacy</string>
     <string name="about_privacy_server">Location data is sent only to the webhook address configured in the settings.</string>
     <string name="about_privacy_queue">The position is read on the device and kept in a local queue until it is sent.</string>
