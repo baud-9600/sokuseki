@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -36,15 +36,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -73,19 +74,199 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    TrackerScreen()
+                    SokusekiRoot()
                 }
             }
         }
     }
 }
 
+private enum class Route { Home, Menu, Settings, Permissions }
+
 @Composable
-private fun TrackerScreen() {
-    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+private fun SokusekiRoot() {
+    var route by rememberSaveable { mutableStateOf(Route.Home) }
+
+    BackHandler(enabled = route != Route.Home) { route = Route.Home }
+
+    when (route) {
+        Route.Home -> HomeScreen(
+            onMenu = { route = Route.Menu },
+            onSettings = { route = Route.Settings },
+            onPermissions = { route = Route.Permissions },
+        )
+        Route.Menu -> MenuScreen(
+            onBack = { route = Route.Home },
+            onSettings = { route = Route.Settings },
+            onPermissions = { route = Route.Permissions },
+        )
+        Route.Settings -> SettingsScreen(onBack = { route = Route.Home })
+        Route.Permissions -> PermissionsScreen(onBack = { route = Route.Home })
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    onMenu: () -> Unit,
+    onSettings: () -> Unit,
+    onPermissions: () -> Unit,
+) {
+    val context = LocalContext.current.applicationContext
+    val status by StatusStore.state.collectAsStateWithLifecycle()
+    val permissions = rememberPermissions(context)
+    var message by remember { mutableStateOf("") }
+
+    fun sendNow() {
+        if (ConfigStore(context).load().validationError() != null) {
+            message = context.getString(R.string.message_invalid_config)
+        } else {
+            TrackingService.sendNow(context)
+            message = context.getString(R.string.message_send_triggered)
+        }
+    }
+
+    fun stopTracking() {
+        ConfigStore(context).enabled = false
+        if (TrackingService.isRunning) TrackingService.stop(context)
+        StatusStore.setRunning(false)
+        StatusStore.log(context.getString(R.string.log_stopped))
+        message = context.getString(R.string.message_stopped)
+    }
+
+    Screen(
+        title = stringResource(R.string.screen_title),
+        actions = {
+            BarIcon(BarIcons.More, onMenu)
+            BarIcon(BarIcons.Plus) { sendNow() }
+            BarIcon(BarIcons.Settings, onSettings)
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TextMMD(
+                text = stringResource(R.string.screen_subtitle),
+                fontSize = 14.sp,
+            )
+            TextMMD(
+                text = stringResource(
+                    if (status.running) R.string.status_running else R.string.status_stopped
+                ),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            if (message.isNotBlank()) {
+                TextMMD(
+                    text = message,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            OutlinedButtonMMD(
+                onClick = { sendNow() },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TextMMD(stringResource(R.string.button_send_now))
+            }
+            OutlinedButtonMMD(
+                onClick = { stopTracking() },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TextMMD(stringResource(R.string.button_stop))
+            }
+
+            HorizontalDivider()
+            SectionTitle(stringResource(R.string.section_status))
+            StatusLine(
+                stringResource(R.string.status_last_fix),
+                formatTimestamp(
+                    status.lastFixAt,
+                    status.lastFixLat,
+                    status.lastFixLon,
+                    status.lastFixAcc,
+                ),
+            )
+            StatusLine(stringResource(R.string.status_last_sent), formatTimestamp(status.lastSentAt))
+            StatusLine(
+                stringResource(R.string.status_queue),
+                stringResource(R.string.status_queue_value, status.pending),
+            )
+            if (status.pending > 0) {
+                TextMMD(
+                    stringResource(R.string.status_queue_hint),
+                    fontSize = 10.sp,
+                )
+            }
+            StatusLine(
+                stringResource(R.string.status_last_http),
+                if (status.lastCode == 0) "–" else status.lastCode.toString(),
+            )
+            if (status.lastError.isNotBlank()) {
+                StatusLine(stringResource(R.string.status_error), status.lastError)
+            }
+            if (status.logs.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                TextMMD(
+                    stringResource(R.string.logs_title),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                status.logs.takeLast(10).forEach { line ->
+                    TextMMD(
+                        text = line,
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            HorizontalDivider()
+            ListRow(
+                title = stringResource(R.string.section_permissions),
+                detail = stringResource(
+                    R.string.permissions_summary,
+                    permissions.grantedCount,
+                    permissions.total,
+                ),
+                onClick = onPermissions,
+            )
+
+            Spacer(Modifier.height(8.dp))
+            TextMMD(
+                text = stringResource(R.string.footer, BuildConfig.VERSION_NAME),
+                fontSize = 10.sp,
+            )
+            Spacer(Modifier.height(14.dp))
+        }
+    }
+}
+
+@Composable
+private fun MenuScreen(
+    onBack: () -> Unit,
+    onSettings: () -> Unit,
+    onPermissions: () -> Unit,
+) {
+    Screen(stringResource(R.string.menu_title), onBack) {
+        ListRow(stringResource(R.string.settings_title), onClick = onSettings)
+        ListRow(stringResource(R.string.section_permissions), onClick = onPermissions)
+    }
+}
+
+@Composable
+private fun SettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current.applicationContext
     val store = remember { ConfigStore(context) }
     val initial = remember { store.load() }
-    val status by StatusStore.state.collectAsStateWithLifecycle()
+    val permissions = rememberPermissions(context)
 
     var url by remember { mutableStateOf(initial.url) }
     var user by remember { mutableStateOf(initial.user) }
@@ -96,45 +277,8 @@ private fun TrackerScreen() {
     var trustAll by remember { mutableStateOf(initial.trustAllCerts) }
     var message by remember { mutableStateOf("") }
 
-    var resumeTick by remember { mutableIntStateOf(0) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) resumeTick++
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    val fineGranted = remember(resumeTick) { hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) }
-    val backgroundGranted = remember(resumeTick) { hasPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
-    val notificationsGranted = remember(resumeTick) {
-        Build.VERSION.SDK_INT < 33 ||
-            hasPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-    }
-    val batteryExempt = remember(resumeTick) {
-        (context.getSystemService(PowerManager::class.java))
-            .isIgnoringBatteryOptimizations(context.packageName)
-    }
-    val exactAlarms = remember(resumeTick) {
-        val manager = context.getSystemService(AlarmManager::class.java)
-        Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()
-    }
-
     fun startTrackingNow() {
-        TrackingService.start(context)
-        StatusStore.log(context.getString(R.string.log_started))
-        message = context.getString(R.string.message_started)
-        if (!batteryExempt) {
-            runCatching {
-                context.startActivity(
-                    Intent(
-                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:${context.packageName}"),
-                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }
-        }
+        startTracking(context, permissions.batteryExempt) { message = it }
     }
 
     val backgroundLauncher = rememberLauncherForActivityResult(
@@ -144,10 +288,10 @@ private fun TrackerScreen() {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true || fineGranted
+        val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions.fine
         if (!fine) {
             message = context.getString(R.string.message_need_location)
-        } else if (!backgroundGranted) {
+        } else if (!permissions.background) {
             backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
         } else {
             startTrackingNow()
@@ -172,281 +316,228 @@ private fun TrackerScreen() {
         store.save(candidate)
         message = context.getString(R.string.message_saved)
         val missing = buildList {
-            if (!fineGranted) {
+            if (!permissions.fine) {
                 add(Manifest.permission.ACCESS_FINE_LOCATION)
                 add(Manifest.permission.ACCESS_COARSE_LOCATION)
             }
-            if (Build.VERSION.SDK_INT >= 33 && !notificationsGranted) {
+            if (Build.VERSION.SDK_INT >= 33 && !permissions.notifications) {
                 add(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
         if (missing.isNotEmpty()) {
             permissionLauncher.launch(missing.toTypedArray())
-        } else if (!backgroundGranted) {
+        } else if (!permissions.background) {
             backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
         } else {
             startTrackingNow()
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        TextMMD(
-            text = stringResource(R.string.screen_title),
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        TextMMD(
-            text = stringResource(R.string.screen_subtitle),
-            fontSize = 14.sp,
-        )
-        TextMMD(
-            text = stringResource(
-                if (status.running) R.string.status_running else R.string.status_stopped
-            ),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-        )
-
-        HorizontalDivider()
-        SectionTitle(stringResource(R.string.section_connection))
-        TextFieldMMD(
-            value = url,
-            onValueChange = { url = it },
-            label = { TextMMD(stringResource(R.string.field_webhook_url)) },
-            placeholder = { TextMMD(stringResource(R.string.hint_webhook_url)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        TextFieldMMD(
-            value = user,
-            onValueChange = { user = it },
-            label = { TextMMD(stringResource(R.string.field_user)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        TextFieldMMD(
-            value = device,
-            onValueChange = { device = it },
-            label = { TextMMD(stringResource(R.string.field_device)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        TextFieldMMD(
-            value = tid,
-            onValueChange = { tid = it },
-            label = { TextMMD(stringResource(R.string.field_tid)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        TextFieldMMD(
-            value = password,
-            onValueChange = { password = it },
-            label = { TextMMD(stringResource(R.string.field_password)) },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        HorizontalDivider()
-        SectionTitle(stringResource(R.string.section_sending))
-        TextFieldMMD(
-            value = interval,
-            onValueChange = { interval = it.filter(Char::isDigit).take(3) },
-            label = { TextMMD(stringResource(R.string.field_interval)) },
-            supportingText = { TextMMD(stringResource(R.string.hint_interval)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+    Screen(stringResource(R.string.settings_title), onBack) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                TextMMD(stringResource(R.string.switch_trust_all), fontSize = 15.sp)
-                TextMMD(
-                    stringResource(R.string.hint_trust_all),
-                    fontSize = 11.sp,
-                )
-            }
-            SwitchMMD(
-                checked = trustAll,
-                onCheckedChange = { trustAll = it },
+            SectionTitle(stringResource(R.string.section_connection))
+            TextFieldMMD(
+                value = url,
+                onValueChange = { url = it },
+                label = { TextMMD(stringResource(R.string.field_webhook_url)) },
+                placeholder = { TextMMD(stringResource(R.string.hint_webhook_url)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
             )
-        }
-
-        ButtonMMD(
-            onClick = { requestStart() },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            TextMMD(stringResource(R.string.button_save_start))
-        }
-        OutlinedButtonMMD(
-            onClick = {
-                if (ConfigStore(context).load().validationError() != null) {
-                    message = context.getString(R.string.message_invalid_config)
-                } else {
-                    TrackingService.sendNow(context)
-                    message = context.getString(R.string.message_send_triggered)
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            TextMMD(stringResource(R.string.button_send_now))
-        }
-        OutlinedButtonMMD(
-            onClick = {
-                ConfigStore(context).enabled = false
-                if (TrackingService.isRunning) TrackingService.stop(context)
-                StatusStore.setRunning(false)
-                StatusStore.log(context.getString(R.string.log_stopped))
-                message = context.getString(R.string.message_stopped)
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            TextMMD(stringResource(R.string.button_stop))
-        }
-
-        if (message.isNotBlank()) {
-            TextMMD(
-                text = message,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
+            TextFieldMMD(
+                value = user,
+                onValueChange = { user = it },
+                label = { TextMMD(stringResource(R.string.field_user)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
             )
-        }
+            TextFieldMMD(
+                value = device,
+                onValueChange = { device = it },
+                label = { TextMMD(stringResource(R.string.field_device)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextFieldMMD(
+                value = tid,
+                onValueChange = { tid = it },
+                label = { TextMMD(stringResource(R.string.field_tid)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextFieldMMD(
+                value = password,
+                onValueChange = { password = it },
+                label = { TextMMD(stringResource(R.string.field_password)) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-        HorizontalDivider()
-        SectionTitle(stringResource(R.string.section_permissions))
-        PermissionLine(stringResource(R.string.permission_location), fineGranted)
-        PermissionLine(stringResource(R.string.permission_background_location), backgroundGranted)
-        PermissionLine(stringResource(R.string.permission_notifications), notificationsGranted)
-        PermissionLine(stringResource(R.string.permission_battery), batteryExempt)
-        PermissionLine(stringResource(R.string.permission_exact_alarms), exactAlarms)
+            HorizontalDivider()
+            SectionTitle(stringResource(R.string.section_sending))
+            TextFieldMMD(
+                value = interval,
+                onValueChange = { interval = it.filter(Char::isDigit).take(3) },
+                label = { TextMMD(stringResource(R.string.field_interval)) },
+                supportingText = { TextMMD(stringResource(R.string.hint_interval)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-        if (!backgroundGranted) {
-            OutlinedButtonMMD(
-                onClick = {
-                    backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
-                },
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextMMD(stringResource(R.string.button_allow_background))
-            }
-        }
-        if (!batteryExempt) {
-            OutlinedButtonMMD(
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                Uri.parse("package:${context.packageName}"),
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TextMMD(stringResource(R.string.button_allow_battery))
-            }
-        }
-        if (!exactAlarms) {
-            OutlinedButtonMMD(
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                Uri.parse("package:${context.packageName}"),
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TextMMD(stringResource(R.string.button_allow_exact_alarms))
-            }
-        }
-        OutlinedButtonMMD(
-            onClick = {
-                runCatching {
-                    context.startActivity(
-                        Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:${context.packageName}"),
-                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                Column(modifier = Modifier.weight(1f)) {
+                    TextMMD(stringResource(R.string.switch_trust_all), fontSize = 15.sp)
+                    TextMMD(
+                        stringResource(R.string.hint_trust_all),
+                        fontSize = 11.sp,
                     )
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            TextMMD(stringResource(R.string.button_app_settings))
-        }
-
-        HorizontalDivider()
-        SectionTitle(stringResource(R.string.section_status))
-        StatusLine(
-            stringResource(R.string.status_last_fix),
-            formatTimestamp(
-                status.lastFixAt,
-                status.lastFixLat,
-                status.lastFixLon,
-                status.lastFixAcc,
-            ),
-        )
-        StatusLine(stringResource(R.string.status_last_sent), formatTimestamp(status.lastSentAt))
-        StatusLine(
-            stringResource(R.string.status_queue),
-            stringResource(R.string.status_queue_value, status.pending),
-        )
-        if (status.pending > 0) {
-            TextMMD(
-                stringResource(R.string.status_queue_hint),
-                fontSize = 10.sp,
-            )
-        }
-        StatusLine(
-            stringResource(R.string.status_last_http),
-            if (status.lastCode == 0) "–" else status.lastCode.toString(),
-        )
-        if (status.lastError.isNotBlank()) {
-            StatusLine(stringResource(R.string.status_error), status.lastError)
-        }
-        if (status.logs.isNotEmpty()) {
-            Spacer(Modifier.height(2.dp))
-            TextMMD(
-                stringResource(R.string.logs_title),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            status.logs.takeLast(10).forEach { line ->
-                TextMMD(
-                    text = line,
-                    fontSize = 10.sp,
-                    lineHeight = 13.sp,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.fillMaxWidth(),
+                SwitchMMD(
+                    checked = trustAll,
+                    onCheckedChange = { trustAll = it },
                 )
             }
-        }
 
-        Spacer(Modifier.height(8.dp))
-        TextMMD(
-            text = stringResource(R.string.footer, BuildConfig.VERSION_NAME),
-            fontSize = 10.sp,
-        )
-        Spacer(Modifier.height(14.dp))
+            ButtonMMD(
+                onClick = { requestStart() },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TextMMD(stringResource(R.string.button_save_start))
+            }
+
+            if (message.isNotBlank()) {
+                TextMMD(
+                    text = message,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+        }
+    }
+}
+
+@Composable
+private fun PermissionsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val permissions = rememberPermissions(context)
+    var message by remember { mutableStateOf("") }
+
+    val backgroundLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        startTracking(context, permissions.batteryExempt) { message = it }
+    }
+
+    Screen(stringResource(R.string.section_permissions), onBack) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            PermissionLine(stringResource(R.string.permission_location), permissions.fine)
+            PermissionLine(
+                stringResource(R.string.permission_background_location),
+                permissions.background,
+            )
+            PermissionLine(
+                stringResource(R.string.permission_notifications),
+                permissions.notifications,
+            )
+            PermissionLine(stringResource(R.string.permission_battery), permissions.batteryExempt)
+            PermissionLine(
+                stringResource(R.string.permission_exact_alarms),
+                permissions.exactAlarms,
+            )
+
+            if (!permissions.background) {
+                OutlinedButtonMMD(
+                    onClick = {
+                        backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TextMMD(stringResource(R.string.button_allow_background))
+                }
+            }
+            if (!permissions.batteryExempt) {
+                OutlinedButtonMMD(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                    Uri.parse("package:${context.packageName}"),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TextMMD(stringResource(R.string.button_allow_battery))
+                }
+            }
+            if (!permissions.exactAlarms) {
+                OutlinedButtonMMD(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    Uri.parse("package:${context.packageName}"),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TextMMD(stringResource(R.string.button_allow_exact_alarms))
+                }
+            }
+            OutlinedButtonMMD(
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}"),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TextMMD(stringResource(R.string.button_app_settings))
+            }
+
+            if (message.isNotBlank()) {
+                TextMMD(
+                    text = message,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+        }
     }
 }
 
@@ -481,6 +572,62 @@ private fun StatusLine(label: String, value: String) {
     Column(modifier = Modifier.fillMaxWidth()) {
         TextMMD(label, fontSize = 11.sp)
         TextMMD(value.ifBlank { "–" }, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+private data class Permissions(
+    val fine: Boolean,
+    val background: Boolean,
+    val notifications: Boolean,
+    val batteryExempt: Boolean,
+    val exactAlarms: Boolean,
+) {
+    val grantedCount: Int
+        get() = listOf(fine, background, notifications, batteryExempt, exactAlarms).count { it }
+
+    val total: Int
+        get() = 5
+}
+
+@Composable
+private fun rememberPermissions(context: Context): Permissions {
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    return remember(resumeTick) {
+        Permissions(
+            fine = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION),
+            background = hasPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+            notifications = Build.VERSION.SDK_INT < 33 ||
+                hasPermission(context, Manifest.permission.POST_NOTIFICATIONS),
+            batteryExempt = (context.getSystemService(PowerManager::class.java))
+                .isIgnoringBatteryOptimizations(context.packageName),
+            exactAlarms = Build.VERSION.SDK_INT < 31 ||
+                context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
+        )
+    }
+}
+
+private fun startTracking(context: Context, batteryExempt: Boolean, onMessage: (String) -> Unit) {
+    TrackingService.start(context)
+    StatusStore.log(context.getString(R.string.log_started))
+    onMessage(context.getString(R.string.message_started))
+    if (!batteryExempt) {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:${context.packageName}"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
     }
 }
 

@@ -4,6 +4,8 @@
 
     <string name="screen_title">Sokuseki</string>
     <string name="screen_subtitle">足跡 · OwnTracks → Home Assistant</string>
+    <string name="menu_title">Menu</string>
+    <string name="settings_title">Settings</string>
     <string name="status_running">● Service running</string>
     <string name="status_stopped">○ Service stopped</string>
 
@@ -39,6 +41,7 @@
     <string name="permission_exact_alarms">Exact alarms</string>
     <string name="permission_granted">granted</string>
     <string name="permission_missing">missing</string>
+    <string name="permissions_summary">%1$d of %2$d granted</string>
     <string name="button_allow_background">Allow background location</string>
     <string name="button_allow_battery">Allow battery optimization exemption</string>
     <string name="button_allow_exact_alarms">Allow exact alarms</string>
