@@ -8,6 +8,7 @@
     <string name="settings_title">Settings</string>
     <string name="menu_stop_service">Stop service</string>
     <string name="menu_status_details">Status details</string>
+    <string name="menu_about">About</string>
     <string name="status_running">● Service running</string>
     <string name="status_stopped">○ Service stopped</string>
     <string name="status_service">Service</string>
@@ -65,6 +66,17 @@
     <string name="logs_title">Log</string>
     <string name="log_empty">No entries yet.</string>
     <string name="footer">MMD · E Ink · %1$s</string>
+
+    <string name="about_libraries">Libraries</string>
+    <string name="about_licence">Licence</string>
+    <string name="about_copyright">© 2026 Manuel Kuklinski</string>
+    <string name="about_privacy">Privacy</string>
+    <string name="about_privacy_server">Location data is sent only to the webhook address configured in the settings.</string>
+    <string name="about_privacy_queue">The position is read on the device and kept in a local queue until it is sent.</string>
+    <string name="about_privacy_local">Stored locally: webhook URL, username, device ID, tracker ID, password, interval, service state, log and the queue (at most 20 points).</string>
+    <string name="about_privacy_map">The map loads tiles from OpenFreeMap; the area shown and the IP address are transmitted to OpenFreeMap.</string>
+    <string name="about_privacy_tracking">No analytics, no crash reports, no advertising.</string>
+    <string name="about_privacy_delete">To delete it, open the app settings and clear the storage, or uninstall the app.</string>
 
     <string name="notification_channel_name">Location tracking</string>
     <string name="notification_channel_description">Sends the location to Home Assistant</string>

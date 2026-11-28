@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Route { Home, Menu, Settings, Permissions, Log, Details }
+private enum class Route { Home, Menu, Settings, Permissions, Log, Details, About }
 
 @Composable
 private fun SokusekiRoot() {
@@ -101,6 +101,7 @@ private fun SokusekiRoot() {
             onPermissions = { route = Route.Permissions },
             onLog = { route = Route.Log },
             onDetails = { route = Route.Details },
+            onAbout = { route = Route.About },
         )
         Route.Settings -> SettingsScreen(
             onBack = { route = Route.Home },
@@ -109,6 +110,7 @@ private fun SokusekiRoot() {
         Route.Permissions -> PermissionsScreen(onBack = { route = Route.Home })
         Route.Log -> LogScreen(onBack = { route = Route.Home })
         Route.Details -> DetailsScreen(onBack = { route = Route.Home })
+        Route.About -> AboutScreen(onBack = { route = Route.Home })
     }
 }
 
@@ -192,6 +194,7 @@ private fun MenuScreen(
     onPermissions: () -> Unit,
     onLog: () -> Unit,
     onDetails: () -> Unit,
+    onAbout: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val status by StatusStore.state.collectAsStateWithLifecycle()
@@ -214,9 +217,67 @@ private fun MenuScreen(
                     )
                 }
             }
+            item { ListRow(stringResource(R.string.menu_about), onClick = onAbout) }
         }
     }
 }
+
+@Composable
+private fun AboutScreen(onBack: () -> Unit) {
+    Screen(stringResource(R.string.menu_about), onBack) {
+        LazyColumnMMD(
+            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+            contentPadding = PaddingValues(bottom = 12.dp),
+            isScrollbarVisible = true,
+        ) {
+            item { SectionTitle(stringResource(R.string.about_libraries)) }
+            items(ABOUT_LIBRARIES) { (name, licence) ->
+                ListRow(name, licence)
+            }
+            item { SectionTitle(stringResource(R.string.about_licence)) }
+            item { ListRow("Sokuseki", "MIT License") }
+            item {
+                TextMMD(
+                    text = stringResource(R.string.about_copyright),
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            item { SectionTitle(stringResource(R.string.about_privacy)) }
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextMMD(stringResource(R.string.about_privacy_server), fontSize = 13.sp, lineHeight = 18.sp)
+                    TextMMD(stringResource(R.string.about_privacy_queue), fontSize = 13.sp, lineHeight = 18.sp)
+                    TextMMD(stringResource(R.string.about_privacy_local), fontSize = 13.sp, lineHeight = 18.sp)
+                    TextMMD(stringResource(R.string.about_privacy_map), fontSize = 13.sp, lineHeight = 18.sp)
+                    TextMMD(stringResource(R.string.about_privacy_tracking), fontSize = 13.sp, lineHeight = 18.sp)
+                    TextMMD(stringResource(R.string.about_privacy_delete), fontSize = 13.sp, lineHeight = 18.sp)
+                }
+            }
+        }
+    }
+}
+
+private val ABOUT_LIBRARIES = listOf(
+    "Jetpack Compose" to "Apache License 2.0",
+    "AndroidX Core, Activity, Lifecycle" to "Apache License 2.0",
+    "Material 3" to "Apache License 2.0",
+    "Kotlin standard library" to "Apache License 2.0",
+    "kotlinx.coroutines" to "Apache License 2.0",
+    "kotlinx.serialization" to "Apache License 2.0",
+    "Mudita MMD" to "Apache License 2.0",
+    "MapLibre Native, GeoJSON, Turf" to "BSD 2-Clause",
+    "OpenStreetMap data" to "ODbL 1.0",
+    "OkHttp" to "Apache License 2.0",
+    "Okio" to "Apache License 2.0",
+    "Gson" to "Apache License 2.0",
+    "Timber" to "Apache License 2.0",
+    "ListenableFuture" to "Apache License 2.0",
+    "JSpecify" to "Apache License 2.0",
+)
 
 @Composable
 private fun DetailsScreen(onBack: () -> Unit) {

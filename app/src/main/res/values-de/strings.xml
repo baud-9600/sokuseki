@@ -8,6 +8,7 @@
     <string name="settings_title">Einstellungen</string>
     <string name="menu_stop_service">Dienst stoppen</string>
     <string name="menu_status_details">Statusdetails</string>
+    <string name="menu_about">Über</string>
     <string name="status_running">● Dienst läuft</string>
     <string name="status_stopped">○ Dienst gestoppt</string>
     <string name="status_service">Dienst</string>
@@ -65,6 +66,17 @@
     <string name="logs_title">Protokoll</string>
     <string name="log_empty">Noch keine Einträge.</string>
     <string name="footer">MMD · E Ink · %1$s</string>
+
+    <string name="about_libraries">Bibliotheken</string>
+    <string name="about_licence">Lizenz</string>
+    <string name="about_copyright">© 2026 Manuel Kuklinski</string>
+    <string name="about_privacy">Datenschutz</string>
+    <string name="about_privacy_server">Standortdaten gehen ausschließlich an die in den Einstellungen hinterlegte Webhook-Adresse.</string>
+    <string name="about_privacy_queue">Der Standort wird auf dem Gerät gelesen und bis zum Versand in einer lokalen Warteschlange gespeichert.</string>
+    <string name="about_privacy_local">Lokal gespeichert werden Webhook-URL, Benutzername, Geräte-ID, Tracker-ID, Passwort, Intervall, Dienststatus, Protokoll und die Warteschlange (höchstens 20 Punkte).</string>
+    <string name="about_privacy_map">Die Karte lädt Kacheln von OpenFreeMap; dabei werden die angezeigte Gegend und die IP-Adresse an OpenFreeMap übertragen.</string>
+    <string name="about_privacy_tracking">Keine Analyse, keine Absturzberichte, keine Werbung.</string>
+    <string name="about_privacy_delete">Löschen: App-Einstellungen öffnen, Speicher leeren oder die App deinstallieren.</string>
 
     <string name="notification_channel_name">Standort-Tracking</string>
     <string name="notification_channel_description">Sendet den Standort an Home Assistant</string>
