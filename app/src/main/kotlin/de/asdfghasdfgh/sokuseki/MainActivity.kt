@@ -705,9 +705,10 @@ private fun PermissionsScreen(onBack: () -> Unit) {
 @Composable
 private fun SectionTitle(text: String) {
     TextMMD(
-        text = text.uppercase(Locale.getDefault()),
-        fontSize = 12.sp,
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
     )
 }
 
