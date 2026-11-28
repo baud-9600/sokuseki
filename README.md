@@ -59,9 +59,8 @@ Requirements:
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Locally the release build uses the shared Kompakt key in
-`~/asdfghasdfgh-signing/asdfghasdfgh-release.keystore` (with its
-`asdfghasdfgh-keystore.properties`). In CI the same key is restored into the gitignored
+Locally the release build uses the shared Kompakt key, kept outside the repository
+(the keystore and its properties file). In CI the same key is restored into the gitignored
 `signing/` directory from repository secrets. Without either source the release APK is
 unsigned and cannot be installed.
 
@@ -119,8 +118,8 @@ the permission Android may defer the alarm.
 
 - `versionName = "0.1.1"`, tag `v0.1.1`, `versionCode = 10_001` (the same
   `major * 10_000_000 + minor * 10_000 + patch` scheme as the other Kompakt apps).
-- The shared signing key is the one in `~/asdfghasdfgh-signing/` (the same key as the
-  other apps). GitHub Actions restores it from the repository secrets
+- The shared signing key is the shop's release key, kept outside the repository (the same key
+  as the other apps). GitHub Actions restores it from the repository secrets
   `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, and
   `SIGNING_KEY_PASSWORD`.
 - Pushing a `v*` tag runs `.github/workflows/release.yml`, verifies the signing
