@@ -17,16 +17,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -56,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mudita.mmd.ThemeMMD
 import com.mudita.mmd.components.buttons.ButtonMMD
 import com.mudita.mmd.components.buttons.OutlinedButtonMMD
+import com.mudita.mmd.components.lazy.LazyColumnMMD
 import com.mudita.mmd.components.switcher.SwitchMMD
 import com.mudita.mmd.components.text.TextMMD
 import com.mudita.mmd.components.text_field.TextFieldMMD
@@ -141,83 +140,107 @@ private fun HomeScreen(
             BarIcon(BarIcons.Settings, onSettings)
         },
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+        LazyColumnMMD(
+            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
+            isScrollbarVisible = true,
         ) {
-            TextMMD(
-                text = stringResource(R.string.screen_subtitle),
-                fontSize = 14.sp,
-            )
-            TextMMD(
-                text = stringResource(
-                    if (status.running) R.string.status_running else R.string.status_stopped
-                ),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            if (message.isNotBlank()) {
+            item {
                 TextMMD(
-                    text = message,
-                    fontSize = 13.sp,
+                    text = stringResource(R.string.screen_subtitle),
+                    fontSize = 14.sp,
+                )
+            }
+            item {
+                TextMMD(
+                    text = stringResource(
+                        if (status.running) R.string.status_running else R.string.status_stopped
+                    ),
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
-
-            OutlinedButtonMMD(
-                onClick = { sendNow() },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TextMMD(stringResource(R.string.button_send_now))
-            }
-            OutlinedButtonMMD(
-                onClick = { stopTracking() },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TextMMD(stringResource(R.string.button_stop))
+            if (message.isNotBlank()) {
+                item {
+                    TextMMD(
+                        text = message,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
 
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.section_status))
-            StatusLine(
-                stringResource(R.string.status_last_fix),
-                formatTimestamp(
-                    status.lastFixAt,
-                    status.lastFixLat,
-                    status.lastFixLon,
-                    status.lastFixAcc,
-                ),
-            )
-            StatusLine(stringResource(R.string.status_last_sent), formatTimestamp(status.lastSentAt))
-            StatusLine(
-                stringResource(R.string.status_queue),
-                stringResource(R.string.status_queue_value, status.pending),
-            )
-            if (status.pending > 0) {
-                TextMMD(
-                    stringResource(R.string.status_queue_hint),
-                    fontSize = 10.sp,
+            item {
+                OutlinedButtonMMD(
+                    onClick = { sendNow() },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TextMMD(stringResource(R.string.button_send_now))
+                }
+            }
+            item {
+                OutlinedButtonMMD(
+                    onClick = { stopTracking() },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TextMMD(stringResource(R.string.button_stop))
+                }
+            }
+
+            item { HorizontalDivider() }
+            item { SectionTitle(stringResource(R.string.section_status)) }
+            item {
+                StatusLine(
+                    stringResource(R.string.status_last_fix),
+                    formatTimestamp(
+                        status.lastFixAt,
+                        status.lastFixLat,
+                        status.lastFixLon,
+                        status.lastFixAcc,
+                    ),
                 )
             }
-            StatusLine(
-                stringResource(R.string.status_last_http),
-                if (status.lastCode == 0) "–" else status.lastCode.toString(),
-            )
+            item {
+                StatusLine(
+                    stringResource(R.string.status_last_sent),
+                    formatTimestamp(status.lastSentAt),
+                )
+            }
+            item {
+                StatusLine(
+                    stringResource(R.string.status_queue),
+                    stringResource(R.string.status_queue_value, status.pending),
+                )
+            }
+            if (status.pending > 0) {
+                item {
+                    TextMMD(
+                        stringResource(R.string.status_queue_hint),
+                        fontSize = 10.sp,
+                    )
+                }
+            }
+            item {
+                StatusLine(
+                    stringResource(R.string.status_last_http),
+                    if (status.lastCode == 0) "–" else status.lastCode.toString(),
+                )
+            }
             if (status.lastError.isNotBlank()) {
-                StatusLine(stringResource(R.string.status_error), status.lastError)
+                item {
+                    StatusLine(stringResource(R.string.status_error), status.lastError)
+                }
             }
             if (status.logs.isNotEmpty()) {
-                Spacer(Modifier.height(2.dp))
-                TextMMD(
-                    stringResource(R.string.logs_title),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                status.logs.takeLast(10).forEach { line ->
+                item {
+                    TextMMD(
+                        stringResource(R.string.logs_title),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                items(status.logs.takeLast(10)) { line ->
                     TextMMD(
                         text = line,
                         fontSize = 10.sp,
@@ -228,23 +251,24 @@ private fun HomeScreen(
                 }
             }
 
-            HorizontalDivider()
-            ListRow(
-                title = stringResource(R.string.section_permissions),
-                detail = stringResource(
-                    R.string.permissions_summary,
-                    permissions.grantedCount,
-                    permissions.total,
-                ),
-                onClick = onPermissions,
-            )
-
-            Spacer(Modifier.height(8.dp))
-            TextMMD(
-                text = stringResource(R.string.footer, BuildConfig.VERSION_NAME),
-                fontSize = 10.sp,
-            )
-            Spacer(Modifier.height(14.dp))
+            item { HorizontalDivider() }
+            item {
+                ListRow(
+                    title = stringResource(R.string.section_permissions),
+                    detail = stringResource(
+                        R.string.permissions_summary,
+                        permissions.grantedCount,
+                        permissions.total,
+                    ),
+                    onClick = onPermissions,
+                )
+            }
+            item {
+                TextMMD(
+                    text = stringResource(R.string.footer, BuildConfig.VERSION_NAME),
+                    fontSize = 10.sp,
+                )
+            }
         }
     }
 }
@@ -256,8 +280,14 @@ private fun MenuScreen(
     onPermissions: () -> Unit,
 ) {
     Screen(stringResource(R.string.menu_title), onBack) {
-        ListRow(stringResource(R.string.settings_title), onClick = onSettings)
-        ListRow(stringResource(R.string.section_permissions), onClick = onPermissions)
+        LazyColumnMMD(
+            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+            contentPadding = PaddingValues(bottom = 12.dp),
+            isScrollbarVisible = true,
+        ) {
+            item { ListRow(stringResource(R.string.settings_title), onClick = onSettings) }
+            item { ListRow(stringResource(R.string.section_permissions), onClick = onPermissions) }
+        }
     }
 }
 
@@ -334,100 +364,114 @@ private fun SettingsScreen(onBack: () -> Unit) {
     }
 
     Screen(stringResource(R.string.settings_title), onBack) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+        LazyColumnMMD(
+            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
+            isScrollbarVisible = true,
         ) {
-            SectionTitle(stringResource(R.string.section_connection))
-            TextFieldMMD(
-                value = url,
-                onValueChange = { url = it },
-                label = { TextMMD(stringResource(R.string.field_webhook_url)) },
-                placeholder = { TextMMD(stringResource(R.string.hint_webhook_url)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            TextFieldMMD(
-                value = user,
-                onValueChange = { user = it },
-                label = { TextMMD(stringResource(R.string.field_user)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            TextFieldMMD(
-                value = device,
-                onValueChange = { device = it },
-                label = { TextMMD(stringResource(R.string.field_device)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            TextFieldMMD(
-                value = tid,
-                onValueChange = { tid = it },
-                label = { TextMMD(stringResource(R.string.field_tid)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            TextFieldMMD(
-                value = password,
-                onValueChange = { password = it },
-                label = { TextMMD(stringResource(R.string.field_password)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.section_sending))
-            TextFieldMMD(
-                value = interval,
-                onValueChange = { interval = it.filter(Char::isDigit).take(3) },
-                label = { TextMMD(stringResource(R.string.field_interval)) },
-                supportingText = { TextMMD(stringResource(R.string.hint_interval)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    TextMMD(stringResource(R.string.switch_trust_all), fontSize = 15.sp)
-                    TextMMD(
-                        stringResource(R.string.hint_trust_all),
-                        fontSize = 11.sp,
-                    )
-                }
-                SwitchMMD(
-                    checked = trustAll,
-                    onCheckedChange = { trustAll = it },
+            item { SectionTitle(stringResource(R.string.section_connection)) }
+            item {
+                TextFieldMMD(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { TextMMD(stringResource(R.string.field_webhook_url)) },
+                    placeholder = { TextMMD(stringResource(R.string.hint_webhook_url)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                TextFieldMMD(
+                    value = user,
+                    onValueChange = { user = it },
+                    label = { TextMMD(stringResource(R.string.field_user)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                TextFieldMMD(
+                    value = device,
+                    onValueChange = { device = it },
+                    label = { TextMMD(stringResource(R.string.field_device)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                TextFieldMMD(
+                    value = tid,
+                    onValueChange = { tid = it },
+                    label = { TextMMD(stringResource(R.string.field_tid)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                TextFieldMMD(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { TextMMD(stringResource(R.string.field_password)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
-            ButtonMMD(
-                onClick = { requestStart() },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TextMMD(stringResource(R.string.button_save_start))
+            item { HorizontalDivider() }
+            item { SectionTitle(stringResource(R.string.section_sending)) }
+            item {
+                TextFieldMMD(
+                    value = interval,
+                    onValueChange = { interval = it.filter(Char::isDigit).take(3) },
+                    label = { TextMMD(stringResource(R.string.field_interval)) },
+                    supportingText = { TextMMD(stringResource(R.string.hint_interval)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        TextMMD(stringResource(R.string.switch_trust_all), fontSize = 15.sp)
+                        TextMMD(
+                            stringResource(R.string.hint_trust_all),
+                            fontSize = 11.sp,
+                        )
+                    }
+                    SwitchMMD(
+                        checked = trustAll,
+                        onCheckedChange = { trustAll = it },
+                    )
+                }
+            }
+
+            item {
+                ButtonMMD(
+                    onClick = { requestStart() },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TextMMD(stringResource(R.string.button_save_start))
+                }
             }
 
             if (message.isNotBlank()) {
-                TextMMD(
-                    text = message,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                item {
+                    TextMMD(
+                        text = message,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
-
-            Spacer(Modifier.height(14.dp))
         }
     }
 }
@@ -445,98 +489,114 @@ private fun PermissionsScreen(onBack: () -> Unit) {
     }
 
     Screen(stringResource(R.string.section_permissions), onBack) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+        LazyColumnMMD(
+            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
+            isScrollbarVisible = true,
         ) {
-            PermissionLine(stringResource(R.string.permission_location), permissions.fine)
-            PermissionLine(
-                stringResource(R.string.permission_background_location),
-                permissions.background,
-            )
-            PermissionLine(
-                stringResource(R.string.permission_notifications),
-                permissions.notifications,
-            )
-            PermissionLine(stringResource(R.string.permission_battery), permissions.batteryExempt)
-            PermissionLine(
-                stringResource(R.string.permission_exact_alarms),
-                permissions.exactAlarms,
-            )
-
-            if (!permissions.background) {
-                OutlinedButtonMMD(
-                    onClick = {
-                        backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    TextMMD(stringResource(R.string.button_allow_background))
-                }
+            item {
+                PermissionLine(stringResource(R.string.permission_location), permissions.fine)
             }
-            if (!permissions.batteryExempt) {
-                OutlinedButtonMMD(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                    Uri.parse("package:${context.packageName}"),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    TextMMD(stringResource(R.string.button_allow_battery))
-                }
+            item {
+                PermissionLine(
+                    stringResource(R.string.permission_background_location),
+                    permissions.background,
+                )
             }
-            if (!permissions.exactAlarms) {
-                OutlinedButtonMMD(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                    Uri.parse("package:${context.packageName}"),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    TextMMD(stringResource(R.string.button_allow_exact_alarms))
-                }
+            item {
+                PermissionLine(
+                    stringResource(R.string.permission_notifications),
+                    permissions.notifications,
+                )
             }
-            OutlinedButtonMMD(
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:${context.packageName}"),
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TextMMD(stringResource(R.string.button_app_settings))
+            item {
+                PermissionLine(stringResource(R.string.permission_battery), permissions.batteryExempt)
             }
-
-            if (message.isNotBlank()) {
-                TextMMD(
-                    text = message,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+            item {
+                PermissionLine(
+                    stringResource(R.string.permission_exact_alarms),
+                    permissions.exactAlarms,
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            if (!permissions.background) {
+                item {
+                    OutlinedButtonMMD(
+                        onClick = {
+                            backgroundLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        TextMMD(stringResource(R.string.button_allow_background))
+                    }
+                }
+            }
+            if (!permissions.batteryExempt) {
+                item {
+                    OutlinedButtonMMD(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        TextMMD(stringResource(R.string.button_allow_battery))
+                    }
+                }
+            }
+            if (!permissions.exactAlarms) {
+                item {
+                    OutlinedButtonMMD(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        TextMMD(stringResource(R.string.button_allow_exact_alarms))
+                    }
+                }
+            }
+            item {
+                OutlinedButtonMMD(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:${context.packageName}"),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TextMMD(stringResource(R.string.button_app_settings))
+                }
+            }
+
+            if (message.isNotBlank()) {
+                item {
+                    TextMMD(
+                        text = message,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
     }
 }
