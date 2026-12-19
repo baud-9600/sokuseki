@@ -1,11 +1,14 @@
 name: Release
 
 # Pushing a v* tag builds the signed release APK and attaches it to a GitHub Release.
-#   git tag v0.1.0 && git push origin v0.1.0
+# On main, tag.yml creates the tag and dispatches this workflow when versionName
+# changes. A manual tag still works, e.g.:
+#   git tag -a v0.2.0 -m "sokuseki 0.2.0" && git push origin v0.2.0
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write

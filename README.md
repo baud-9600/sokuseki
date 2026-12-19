@@ -75,9 +75,10 @@ always included.
 ## Build
 
 The CI build uses JDK 17; the release workflow uses JDK 21 and restores the
-shared signing key from repository secrets. Android SDK platform 36 is
-required. MMD `1.0.2` is resolved from `~/.m2` when present, otherwise from
-Maven Central.
+shared signing key from repository secrets. A push to `main` that changes
+`versionName` creates the matching `v<version>` tag and starts that workflow.
+Android SDK platform 36 is required. MMD `1.0.2` is resolved from `~/.m2` when
+present, otherwise from Maven Central.
 
 ```sh
 ./gradlew :app:assembleDebug
